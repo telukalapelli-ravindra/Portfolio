@@ -1,4 +1,6 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_BASE = (
+  import.meta.env.VITE_API_BASE_URL || 'https://portfolio-backend-7eqz.onrender.com'
+).replace(/\/+$/, '');
 
 export function isTokenValid(token = localStorage.getItem('portfolio_jwt')) {
   if (!token) return false;
