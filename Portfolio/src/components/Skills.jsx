@@ -19,7 +19,7 @@ function SkillSphere({ skill, position, color }) {
       <Sphere args={[0.3, 32, 32]}>
         <meshStandardMaterial color={color} roughness={0.1} metalness={0.3} transparent opacity={0.8} />
       </Sphere>
-      <Html center position={[0, -0.48, 0]} style={{ pointerEvents: 'none', userSelect: 'none', whiteSpace: 'nowrap' }}>
+      <Html center position={[0, -0.48, 0]} zIndexRange={[10, 0]} style={{ pointerEvents: 'none', userSelect: 'none', whiteSpace: 'nowrap' }}>
         <span style={{ fontSize: '11px', fontWeight: 600, color: '#0b1c30', fontFamily: 'system-ui, sans-serif' }}>
           {skill.name}
         </span>

@@ -1,12 +1,16 @@
 .splash {
   position: fixed;
   inset: 0;
+  height: 100dvh;
   z-index: 9999;
   display: flex;
   align-items: center;
   justify-content: center;
   background: #04050d;
   overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Full-screen 3D canvas */
@@ -99,19 +103,27 @@
 /* Letter-by-letter name */
 .fullName {
   font-family: var(--font-heading);
-  font-size: clamp(2.4rem, 7vw, 5.5rem);
+  font-size: clamp(1.85rem, 6vw, 5.25rem);
   font-weight: 700;
   letter-spacing: -0.03em;
-  line-height: 1.0;
+  line-height: 1.05;
   margin: 0;
+  max-width: 100%;
   perspective: 600px;
   display: inline-flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0;
+  column-gap: 0.28em;
+  row-gap: 0.12em;
 }
 
-.fullName span {
+.nameWord {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.nameChar {
   display: inline-block;
   background: linear-gradient(135deg, #fff 0%, #d2bbff 55%, #f43f5e 100%);
   -webkit-background-clip: text;
@@ -205,11 +217,16 @@
 .bottomBar {
   position: absolute;
   bottom: 1.75rem;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
   z-index: 3;
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 1.5rem;
 }
 
@@ -246,9 +263,62 @@
   border-left: 1px solid rgba(244,63,94,0.35);
 }
 
-/* ── Responsive ── */
+/* ── Responsive Media Queries (All Screen Types) ── */
+@media (min-width: 1440px) {
+  .glow { width: 760px; height: 760px; }
+  .content { max-width: 1100px; }
+}
+
+@media (max-width: 1024px) {
+  .glow { width: 520px; height: 520px; }
+  .content { margin-top: 44vh; gap: 1.75rem; }
+}
+
+@media (max-width: 768px) {
+  .topBar { top: 1.25rem; left: 1.25rem; }
+  .cornerTL { top: 1rem; right: 1rem; width: 44px; height: 44px; }
+  .cornerBR { bottom: 1rem; left: 1rem; width: 44px; height: 44px; }
+  .content { margin-top: 46vh; gap: 1.5rem; padding: 1.25rem; }
+  .glow { width: 420px; height: 420px; }
+  .bottomBar { bottom: 1.25rem; gap: 1.15rem; }
+}
+
 @media (max-width: 640px) {
-  .content { margin-top: 52vh; }
-  .glow { width: 320px; height: 320px; }
-  .viewBtn { padding: 0.8125rem 1.625rem; font-size: 0.9375rem; }
+  .content { margin-top: 48vh; gap: 1.25rem; padding: 1rem; }
+  .fullName { font-size: clamp(1.75rem, 8vw, 2.75rem); }
+  .glow { width: 320px; height: 320px; top: 36%; }
+  .cursorHint { font-size: 0.6875rem; padding: 0.35rem 0.75rem; max-width: 92vw; text-align: center; }
+  .viewBtn { padding: 0.8125rem 1.625rem; font-size: 0.9375rem; min-height: 44px; }
+  .orHint { display: none; }
+}
+
+@media (max-width: 400px) {
+  .topBar { top: 1rem; left: 1rem; }
+  .logoText { font-size: 0.85rem; }
+  .content { margin-top: 46vh; gap: 1rem; padding: 0.75rem; }
+  .fullName { font-size: clamp(1.45rem, 7.5vw, 2rem); }
+  .glow { width: 250px; height: 250px; top: 34%; }
+  .bottomBar { bottom: 0.9rem; gap: 1rem; }
+  .socialLink { font-size: 0.6875rem; }
+  .cornerTL, .cornerBR { width: 32px; height: 32px; }
+}
+
+/* Landscape mobile & short viewports */
+@media (max-height: 600px) {
+  .topBar { top: 0.75rem; left: 1rem; }
+  .content { margin-top: 34vh; gap: 0.75rem; padding: 0.75rem 1rem; }
+  .fullName { font-size: clamp(1.5rem, 4.5vw, 2.5rem); }
+  .greeting { font-size: 0.68rem; }
+  .titleTag { margin-top: 0; }
+  .ctaBlock { gap: 0.5rem; }
+  .cursorHint { padding: 0.25rem 0.65rem; font-size: 0.6875rem; }
+  .viewBtn { padding: 0.625rem 1.35rem; font-size: 0.875rem; }
+  .orHint { display: none; }
+  .bottomBar { bottom: 0.65rem; }
+  .cornerTL, .cornerBR { width: 32px; height: 32px; }
+  .glow { width: 280px; height: 280px; top: 32%; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .viewBtn:active { transform: scale(0.96); }
 }

@@ -6,8 +6,10 @@ import * as THREE from 'three';
 export default function ProjectCard3D({ position, project, onClick }) {
   const groupRef = useRef();
   const [hovered, setHovered] = useState(false);
+  const [pressed, setPressed] = useState(false);
 
   const color = project.color || '#7c3aed';
+  const active = hovered || pressed;
 
   useFrame((state) => {
     if (!groupRef.current) return;
@@ -15,13 +17,13 @@ export default function ProjectCard3D({ position, project, onClick }) {
     groupRef.current.position.y = position[1] + Math.sin(t * 0.8 + position[0]) * 0.08;
     groupRef.current.rotation.y = THREE.MathUtils.lerp(
       groupRef.current.rotation.y,
-      hovered ? 0.15 : 0,
-      0.05
+      active ? 0.18 : 0,
+      0.08
     );
     const scale = THREE.MathUtils.lerp(
       groupRef.current.scale.x,
-      hovered ? 1.05 : 1,
-      0.08
+      pressed ? 0.96 : hovered ? 1.05 : 1,
+      0.12
     );
     groupRef.current.scale.set(scale, scale, scale);
   });
@@ -31,7 +33,9 @@ export default function ProjectCard3D({ position, project, onClick }) {
       ref={groupRef}
       position={position}
       onPointerOver={() => setHovered(true)}
-      onPointerOut={() => setHovered(false)}
+      onPointerOut={() => { setHovered(false); setPressed(false); }}
+      onPointerDown={() => setPressed(true)}
+      onPointerUp={() => setPressed(false)}
       onClick={onClick}
     >
       {/* Card body */}
@@ -66,6 +70,7 @@ export default function ProjectCard3D({ position, project, onClick }) {
       <Html
         transform
         position={[-0.3, -0.02, 0.05]}
+        zIndexRange={[10, 0]}
         style={{
           pointerEvents: 'none',
           userSelect: 'none',

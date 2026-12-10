@@ -1,5 +1,7 @@
 .section {
   position: relative;
+  width: 100%;
+  overflow-x: hidden;
   padding: 6rem 1.5rem;
   max-width: 1200px;
   margin: 0 auto;
@@ -29,7 +31,11 @@
 
 /* 3D Canvas */
 .canvas {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
   width: 100%;
+  min-width: 0;
   height: 380px;
   border-radius: var(--rounded-xl);
   overflow: hidden;
@@ -41,13 +47,16 @@
 /* Grid */
 .cardGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 1.25rem;
 }
 
 /* Card */
 .card {
   position: relative;
+  min-width: 0;
   background: var(--surface-container-lowest);
   border: 1px solid var(--outline-variant);
   border-radius: var(--rounded-xl);
@@ -166,7 +175,7 @@
   bottom: 0;
   left: 0;
   right: 0;
-  z-index: 200;
+  z-index: 1100;
   max-width: 600px;
   margin: 0 auto;
 }
@@ -298,4 +307,41 @@
 .modalCta:hover {
   transform: translateY(-1px);
   opacity: 0.92;
+}
+
+/* ── Responsive Media Queries ── */
+@media (min-width: 1440px) {
+  .section { max-width: 1320px; }
+}
+
+@media (max-width: 1024px) {
+  .section { padding: 4.5rem 1.5rem; }
+  .canvas { height: 340px; }
+}
+
+@media (max-width: 768px) {
+  .section { padding: 4rem 1.25rem; }
+  .canvas { height: 300px; margin-bottom: 2rem; }
+  .cardGrid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .section { padding: 3.5rem 1rem; }
+  .header { margin-bottom: 1.75rem; }
+  .canvas { height: 260px; margin-bottom: 1.5rem; }
+  .cardGrid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .modalInner { padding: 1rem 1rem 1.5rem; max-height: 85dvh; overflow-y: auto; }
+  .modalTitle { font-size: 1.25rem; }
+  .modalCta { width: 100%; justify-content: center; min-height: 44px; }
+}
+
+@media (max-width: 380px) {
+  .section { padding: 3rem 0.75rem; }
+  .canvas { height: 220px; }
+  .cardBody { padding: 1rem; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .card:hover .cardArrow { transform: none; }
+  .card:active { transform: scale(0.99); }
 }

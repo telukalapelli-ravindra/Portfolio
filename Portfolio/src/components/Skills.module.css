@@ -1,9 +1,14 @@
 .section {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   padding: 6rem 1.5rem;
 }
 
 .inner {
+  width: 100%;
   max-width: 1100px;
+  min-width: 0;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -25,7 +30,11 @@
 
 /* 3D Canvas */
 .canvas {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
   width: 100%;
+  min-width: 0;
   height: 320px;
   border-radius: var(--rounded-xl);
   overflow: hidden;
@@ -36,6 +45,9 @@
 /* Skill groups horizontal columns with scroll arrows */
 .skillGroupsWrapper {
   position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -177,4 +189,44 @@
   color: var(--primary);
   border-color: rgba(124, 58, 237, 0.4);
   background: rgba(124, 58, 237, 0.07);
+}
+
+/* ── Responsive Media Queries ── */
+@media (min-width: 1440px) {
+  .inner { max-width: 1240px; }
+}
+
+@media (max-width: 1024px) {
+  .section { padding: 4.5rem 1.5rem; }
+  .inner { gap: 2.25rem; }
+  .canvas { height: 290px; }
+}
+
+@media (max-width: 768px) {
+  .section { padding: 4rem 1.25rem; }
+  .canvas { height: 260px; }
+  .skillGroup { flex: 0 0 230px; }
+  .techCloud { padding: 1.5rem; }
+}
+
+@media (max-width: 640px) {
+  .section { padding: 3.5rem 1rem; }
+  .inner { gap: 2rem; }
+  .canvas { height: 230px; }
+  .skillGroups { gap: 1.25rem; scroll-snap-type: x proximity; }
+  .skillGroup { flex: 0 0 78%; max-width: 280px; scroll-snap-align: start; }
+  .arrowBtn { width: 42px; height: 42px; }
+  .techCloud { padding: 1.25rem 1rem; }
+  .techChip { font-size: 0.75rem; padding: 0.35rem 0.75rem; }
+}
+
+@media (max-width: 380px) {
+  .section { padding: 3rem 0.75rem; }
+  .canvas { height: 200px; }
+  .skillGroup { flex: 0 0 88%; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .arrowBtn:hover:not(:disabled) { transform: none; }
+  .arrowBtn:active:not(:disabled) { transform: scale(0.94); }
 }
