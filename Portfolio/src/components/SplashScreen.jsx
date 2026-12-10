@@ -192,7 +192,7 @@ export default function SplashScreen({ onComplete }) {
     setTimeout(() => onComplete?.(), 700);
   };
 
-  const displayName = profile?.fullName || profile?.name || 'Portfolio';
+  const displayName = profile?.fullName || profile?.name || 'Telukalapelli Ravindra';
   const displayTitle = profile?.title || '';
 
   return (
@@ -229,7 +229,7 @@ export default function SplashScreen({ onComplete }) {
           <div className={styles.topBar}>
             <div className={styles.logoMark}>
               <span className={styles.logoLine} />
-              <span className={styles.logoText}>{profile?.name || profile?.fullName || 'Portfolio'}</span>
+              <span className={styles.logoText}>{profile?.name || profile?.fullName || 'Ravindra'}</span>
             </div>
           </div>
 

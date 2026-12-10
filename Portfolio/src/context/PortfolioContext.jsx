@@ -33,6 +33,52 @@ function getStoredFullName() {
   return localStorage.getItem('portfolio_full_name') || '';
 }
 
+const SKILL_CAT_KEY = 'portfolio_skill_categories';
+
+function loadSkillCategoryMap() {
+  try {
+    return JSON.parse(localStorage.getItem(SKILL_CAT_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function saveSkillCategory(skillName, category) {
+  if (!skillName || !category) return;
+  try {
+    const map = loadSkillCategoryMap();
+    map[skillName.trim().toLowerCase()] = category;
+    localStorage.setItem(SKILL_CAT_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function inferSkillCategory(skillName = '') {
+  const n = skillName.toLowerCase();
+  if (/\b(java(\s+core)?|python|c\+\+|c#|javascript|typescript|go|golang|rust|kotlin|swift|ruby|php)\b/.test(n)) return 'Language';
+  if (/\b(react|angular|vue|next\.?js|html|css|tailwind|sass|bootstrap|redux|vite|jquery|ui)\b/.test(n)) return 'Frontend';
+  if (/\b(spring|spring boot|spring security|hibernate|jpa|node\.?js|express|django|flask|fastapi|\.net|servlet|jsp|rest)\b/.test(n)) return 'Backend';
+  if (/\b(mysql|sql|nosql|mongodb|postgres|postgresql|oracle|sqlite|dynamodb|cassandra|firebase)\b/.test(n)) return 'Database';
+  if (/\b(git|github|gitlab|bitbucket|svn)\b/.test(n)) return 'Version Control';
+  if (/\b(maven|gradle|npm|yarn|bun|webpack|parcel|ant)\b/.test(n)) return 'Build Tools';
+  if (/\b(microservice|kafka|rabbitmq|grpc|eureka|feign|api gateway)\b/.test(n)) return 'Microservices';
+  if (/\b(system design|redis|load balanc|caching|sharding|scalability)\b/.test(n)) return 'System Design';
+  if (/\b(design pattern|singleton|factory|observer|builder|mvc|solid)\b/.test(n)) return 'Design Pattern';
+  if (/\b(dsa|oop|os|dbms|computer network|data structure|algorithm)\b/.test(n)) return 'CS Fundamentals';
+  if (/\b(chatgpt|copilot|cursor|claude|gemini|llm|prompt|openai)\b/.test(n)) return 'AI Tools';
+  if (/\b(ai|machine learning|deep learning|nlp|tensorflow|pytorch)\b/.test(n)) return 'AI';
+  if (/\b(docker|kubernetes|k8s|aws|azure|gcp|jenkins|ci\/cd|linux|terraform|nginx)\b/.test(n)) return 'DevOps';
+  if (/\b(vs code|vscode|intellij|eclipse|postman|swagger|figma|jira|sts)\b/.test(n)) return 'Tools and Editor';
+  return 'Technical';
+}
+
+function resolveSkillCategory(skill, storedMap) {
+  if (skill.category && skill.category !== 'Technical') return skill.category;
+  const key = (skill.skillName || skill.name || '').trim().toLowerCase();
+  return storedMap[key] || inferSkillCategory(skill.skillName || skill.name);
+}
+
 function setStoredFullName(fullName) {
   if (fullName) localStorage.setItem('portfolio_full_name', fullName);
   else localStorage.removeItem('portfolio_full_name');
@@ -68,13 +114,14 @@ function mapDtoToFrontend(dto) {
     age: dto.age ?? 0,
   };
 
+  const storedCategoryMap = loadSkillCategoryMap();
   const skills = Array.isArray(dto.skillList)
     ? dto.skillList.map((s, idx) => ({
       id: s.skillId ?? idx + 1,
       skillId: s.skillId,
       name: s.skillName,
       level: s.level,
-      category: 'Technical',
+      category: resolveSkillCategory(s, storedCategoryMap),
     }))
     : [];
 
@@ -316,6 +363,8 @@ export function PortfolioProvider({ children }) {
   const addSkillItem = async (skill) => {
     try {
       const id = await ensureAdminExists(profile);
+      saveSkillCategory(skill.name, skill.category);
+      const storedMap = loadSkillCategoryMap();
       const list = await portfolioApi.addSkill(id, {
         skillName: skill.name,
         level: Number(skill.level),
@@ -325,7 +374,7 @@ export function PortfolioProvider({ children }) {
         skillId: s.skillId,
         name: s.skillName,
         level: s.level,
-        category: skill.category || 'Technical',
+        category: resolveSkillCategory(s, storedMap),
       }));
       setSkills(mapped);
       setTechStack(mapped.map((s) => s.name).filter(Boolean));
@@ -350,6 +399,8 @@ export function PortfolioProvider({ children }) {
   const updateSkillItem = async (skillId, updatedSkill) => {
     try {
       const id = await ensureAdminExists(profile);
+      saveSkillCategory(updatedSkill.name, updatedSkill.category);
+      const storedMap = loadSkillCategoryMap();
       const nextList = skills.map((s) =>
         (s.skillId ?? s.id) === skillId
           ? { ...s, name: updatedSkill.name, level: Number(updatedSkill.level), category: updatedSkill.category || s.category }
@@ -368,7 +419,7 @@ export function PortfolioProvider({ children }) {
           skillId: s.skillId,
           name: s.skillName,
           level: s.level,
-          category: prev?.category || 'Technical',
+          category: prev?.category && prev.category !== 'Technical' ? prev.category : resolveSkillCategory(s, storedMap),
         };
       });
       setSkills(mapped);
