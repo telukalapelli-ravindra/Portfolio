@@ -1,5 +1,7 @@
 package com.portfolio.security;
 
+import java.util.List;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +15,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @SpringBootConfiguration
 public class PortfolioSecurityConfig {
@@ -32,6 +37,7 @@ public class PortfolioSecurityConfig {
    SecurityFilterChain securityFilterChain(HttpSecurity http) {
 	log.info("Configuring SecurityFilterChain with stateless JWT authentication");
 	return   http.csrf(csrf -> csrf.disable())
+			.cors(cors -> cors.configurationSource(corsSource()))
 	        .authorizeHttpRequests(
 	        		auth ->
 	        		      auth.requestMatchers("/signup","/login","/auth/update/pwrd",
@@ -47,5 +53,30 @@ public class PortfolioSecurityConfig {
    AuthenticationManager getAuthManager(AuthenticationConfiguration config) {
 	   log.info("Configuring AuthenticationManager bean");
 	   return config.getAuthenticationManager();
+   }
+   
+   @Bean
+   CorsConfigurationSource corsSource() {
+	   CorsConfiguration configuration = new CorsConfiguration();
+	   configuration.setAllowedOrigins(
+			   List.of("https://telukalapelliravindra.vercel.app")
+			   );
+	   
+	   configuration.setAllowedMethods(
+			   List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+			   );
+	   configuration.setAllowedHeaders(
+	            List.of("Authorization", "Content-Type")
+	        );
+	   
+	   configuration.setAllowCredentials(true);
+
+       UrlBasedCorsConfigurationSource source =
+           new UrlBasedCorsConfigurationSource();
+
+       source.registerCorsConfiguration("/**", configuration);
+
+       return source;
+	   
    }
 }
