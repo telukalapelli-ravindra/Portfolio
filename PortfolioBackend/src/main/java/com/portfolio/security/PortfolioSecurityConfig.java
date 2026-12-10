@@ -34,9 +34,8 @@ public class PortfolioSecurityConfig {
 	return   http.csrf(csrf -> csrf.disable())
 	        .authorizeHttpRequests(
 	        		auth ->
-	        		       auth.requestMatchers("/login","/signup","/auth/update/pwrd","/admin/{id}","/admin/name/{fullName}", "/swagger-ui/**",
-	        		                "/swagger-ui.html",
-	        		                "/v3/api-docs/**").permitAll()
+	        		      auth.requestMatchers("/signup","/login","/auth/update/pwrd",
+	        		    		  "/admin/{id}","/admin/name/{fullName}").permitAll()
 	        		       .anyRequest().authenticated()
 	        		)
 	        .addFilterBefore(jwtFilter,UsernamePasswordAuthenticationFilter.class)
