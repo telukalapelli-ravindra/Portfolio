@@ -1,4 +1,4 @@
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState, useEffect, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Float, Torus, Sphere, MeshDistortMaterial, OrbitControls } from '@react-three/drei';
 import { motion } from 'framer-motion';
@@ -99,6 +99,7 @@ export default function Contact() {
   const [feedback, setFeedback] = useState(null); // { type: 'success'|'error', text: string, fallbackUrl?: string }
   const [sendStatus, setSendStatus] = useState(null); // { status: 'success'|'error', title: string, message: string, fallbackUrl?: string }
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const composeWindowRef = useRef(null);
 
   const recipientEmail = resolveRecipientEmail(profile.email);
 
@@ -109,6 +110,46 @@ export default function Contact() {
     }, 6000);
     return () => clearTimeout(timer);
   }, [feedback]);
+
+  useEffect(() => {
+    if (!sendStatus?.awaitingClose || !composeWindowRef.current) return undefined;
+
+    const checkComposeClosed = () => {
+      try {
+        if (composeWindowRef.current?.closed) {
+          composeWindowRef.current = null;
+          setSendStatus((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  awaitingClose: false,
+                  title: 'Thank you for reaching out!',
+                  message:
+                    'Your email compose tab has closed. If you clicked Send in your email application, your message has been delivered.',
+                }
+              : null
+          );
+          try {
+            window.focus();
+          } catch {
+            // Ignore browser focus restriction
+          }
+        }
+      } catch {
+        // Ignore cross-origin window access errors
+      }
+    };
+
+    const interval = setInterval(checkComposeClosed, 700);
+    window.addEventListener('focus', checkComposeClosed);
+    document.addEventListener('visibilitychange', checkComposeClosed);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', checkComposeClosed);
+      document.removeEventListener('visibilitychange', checkComposeClosed);
+    };
+  }, [sendStatus?.awaitingClose]);
 
   const buildEmailContent = () => {
     const name = form.name.trim();
@@ -127,12 +168,12 @@ export default function Contact() {
 
     switch (providerId) {
       case 'gmail': {
-        const gmailWebComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&authuser=${sender}&to=${to}&su=${su}&body=${bd}`;
+        const gmailWebComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&tf=cm&authuser=${sender}&to=${to}&su=${su}&body=${bd}`;
         const verifyLoginUrl = `https://accounts.google.com/AccountChooser?Email=${sender}&continue=${encodeURIComponent(gmailWebComposeUrl)}`;
         const androidAppUrl = `intent:${recipientEmail}?subject=${su}&body=${bd}#Intent;scheme=mailto;action=android.intent.action.SENDTO;package=com.google.android.gm;S.browser_fallback_url=${encodeURIComponent(verifyLoginUrl)};end`;
         const iosAppUrl = `googlegmail:///co?to=${to}&subject=${su}&body=${bd}`;
         return {
-          webUrl: verifyLoginUrl,
+          webUrl: gmailWebComposeUrl,
           verifyLoginUrl,
           androidAppUrl,
           iosAppUrl,
@@ -315,31 +356,31 @@ export default function Contact() {
       return;
     }
 
-    // Desktop: open synchronously before any React state mutations to preserve user gesture
+    // Desktop: open synchronously in a new tab before any React state mutations
     const popup = window.open(urls.webUrl, '_blank');
     setFieldErrors({});
     setFeedback(null);
     setIsSubmitting(true);
     try {
       if (popup) {
-        try {
-          popup.opener = null;
-        } catch {
-          // Ignore cross-origin opener restriction
-        }
+        composeWindowRef.current = popup;
         setSendStatus({
           status: 'success',
+          awaitingClose: true,
           title: 'Email draft opened!',
-          message: 'Your email draft has been opened successfully. Please review and click Send in your email application.',
+          message: 'Your email draft has been opened in a new tab. Please review and click Send in your email application.',
+          verifyLoginUrl: urls.verifyLoginUrl,
+          enteredEmail: email,
+          fallbackUrl: urls.webUrl,
         });
       } else {
-        // Fallback when browser popup settings block _blank tabs on deployed origin
-        window.location.assign(urls.webUrl);
         setSendStatus({
-          status: 'success',
-          title: 'Email draft opened!',
-          message: 'Redirecting you to your email provider. Please review and click Send.',
+          status: 'error',
+          title: 'Failed to open email tab',
+          message: 'Your browser blocked opening a new tab. Please allow popups or click the button below to open your email compose page.',
           fallbackUrl: urls.webUrl,
+          verifyLoginUrl: urls.verifyLoginUrl,
+          enteredEmail: email,
         });
       }
     } finally {
