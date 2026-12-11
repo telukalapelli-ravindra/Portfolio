@@ -84,17 +84,101 @@ function setStoredFullName(fullName) {
   else localStorage.removeItem('portfolio_full_name');
 }
 
-function formatYearRange(start, end, stillWorking = false) {
-  const s = start ? String(start).slice(0, 4) : '';
-  const e = stillWorking ? 'Present' : (end ? String(end).slice(0, 4) : '');
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const MONTH_NAME_TO_NUM = {
+  jan: '01', january: '01', feb: '02', february: '02', mar: '03', march: '03',
+  apr: '04', april: '04', may: '05', jun: '06', june: '06',
+  jul: '07', july: '07', aug: '08', august: '08', sep: '09', sept: '09', september: '09',
+  oct: '10', october: '10', nov: '11', november: '11', dec: '12', december: '12',
+};
+
+function parseYmdParts(val) {
+  if (!val) return null;
+  const m = String(val).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
+}
+
+function formatDisplayDate(val) {
+  if (!val) return '';
+  const str = String(val).trim();
+  const ymd = parseYmdParts(str);
+  if (ymd) {
+    const monthName = SHORT_MONTHS[ymd.m - 1] || String(ymd.m).padStart(2, '0');
+    return `${ymd.d} ${monthName} ${ymd.y}`;
+  }
+  const ym = str.match(/^(\d{4})-(\d{2})$/);
+  if (ym) {
+    const monthName = SHORT_MONTHS[Number(ym[2]) - 1] || ym[2];
+    return `${monthName} ${ym[1]}`;
+  }
+  return str;
+}
+
+function formatDateRange(start, end, stillWorking = false) {
+  const s = formatDisplayDate(start);
+  const e = stillWorking ? 'Present' : formatDisplayDate(end);
   if (s && e) return `${s} – ${e}`;
   return s || e || '';
 }
 
+function formatDurationDiff(start, end, stillWorking = false) {
+  const s = parseYmdParts(start);
+  if (!s) return '';
+  let e = parseYmdParts(end);
+  if (!e && stillWorking) {
+    const now = new Date();
+    e = { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
+  }
+  if (!e) return '';
+
+  let years = e.y - s.y;
+  let months = e.m - s.m;
+  let days = e.d - s.d;
+
+  if (days < 0) {
+    const daysInPrevMonth = new Date(Date.UTC(e.y, e.m - 1, 0)).getUTCDate();
+    days += daysInPrevMonth;
+    months -= 1;
+  }
+  if (months < 0) {
+    months += 12;
+    years -= 1;
+  }
+  if (years < 0) return '';
+
+  const parts = [];
+  if (years > 0) parts.push(`${years} yr${years > 1 ? 's' : ''}`);
+  if (months > 0) parts.push(`${months} mo${months > 1 ? 's' : ''}`);
+  if (years === 0 && months === 0) {
+    const dayCount = Math.max(1, days);
+    parts.push(`${dayCount} day${dayCount !== 1 ? 's' : ''}`);
+  } else if (years === 0 && days > 0) {
+    parts.push(`${days} day${days > 1 ? 's' : ''}`);
+  }
+  return parts.join(' ');
+}
+
 function toIsoDate(val) {
   if (!val) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(val)) return val;
-  if (/^\d{4}$/.test(val)) return `${val}-01-01`;
+  const str = String(val).trim();
+  if (!str || /^(present|current|now)$/i.test(str)) return null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  if (/^\d{4}\/\d{2}\/\d{2}$/.test(str)) return str.replace(/\//g, '-');
+  const dmyNum = str.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+  if (dmyNum) return `${dmyNum[3]}-${dmyNum[2]}-${dmyNum[1]}`;
+  const dmyWord = str.match(/^(\d{1,2})\s+([a-zA-Z]+)[,\s-]+(\d{4})$/);
+  if (dmyWord && MONTH_NAME_TO_NUM[dmyWord[2].toLowerCase()]) {
+    return `${dmyWord[3]}-${MONTH_NAME_TO_NUM[dmyWord[2].toLowerCase()]}-${dmyWord[1].padStart(2, '0')}`;
+  }
+  const ym = str.match(/^(\d{4})[-/](\d{1,2})$/);
+  if (ym) return `${ym[1]}-${ym[2].padStart(2, '0')}-01`;
+  if (/^\d{4}$/.test(str)) return `${str}-01-01`;
+  const named = str.match(/^([a-zA-Z]+)[,\s-]+(\d{4})$/);
+  if (named && MONTH_NAME_TO_NUM[named[1].toLowerCase()]) {
+    return `${named[2]}-${MONTH_NAME_TO_NUM[named[1].toLowerCase()]}-01`;
+  }
   return null;
 }
 
@@ -132,7 +216,7 @@ function mapDtoToFrontend(dto) {
       degree: e.degree || '',
       field: e.fieldOfStudy || '',
       institution: e.collegeName || '',
-      year: formatYearRange(e.joiningDate, e.endingDate),
+      year: formatDateRange(e.joiningDate, e.endingDate),
       grade: e.cgpa ? `${e.cgpa} CGPA` : '',
       cgpa: e.cgpa,
       joiningDate: e.joiningDate,
@@ -147,7 +231,8 @@ function mapDtoToFrontend(dto) {
       expId: x.expId,
       role: x.role || '',
       company: x.companyName || '',
-      period: formatYearRange(x.joiningDate, x.endingDate, x.stillWorking),
+      period: formatDateRange(x.joiningDate, x.endingDate, x.stillWorking),
+      duration: formatDurationDiff(x.joiningDate, x.endingDate, x.stillWorking),
       description: x.workDescription || '',
       joiningDate: x.joiningDate,
       endingDate: x.endingDate,
@@ -161,7 +246,7 @@ function mapDtoToFrontend(dto) {
       projectId: p.projectId,
       title: p.title || '',
       role: p.role || '',
-      duration: formatYearRange(p.startingDate, p.endingDate),
+      duration: formatDateRange(p.startingDate, p.endingDate),
       description: p.description || '',
       color: PROJECT_COLORS[idx % PROJECT_COLORS.length],
       metrics: (p.technologies || []).slice(0, 3),
@@ -448,7 +533,7 @@ export function PortfolioProvider({ children }) {
         degree: e.degree,
         field: e.fieldOfStudy,
         institution: e.collegeName,
-        year: formatYearRange(e.joiningDate, e.endingDate),
+        year: formatDateRange(e.joiningDate, e.endingDate),
         grade: e.cgpa ? `${e.cgpa} CGPA` : '',
         cgpa: e.cgpa,
         joiningDate: e.joiningDate,
@@ -494,7 +579,7 @@ export function PortfolioProvider({ children }) {
               degree: updatedDto.degree,
               field: updatedDto.fieldOfStudy,
               institution: updatedDto.collegeName,
-              year: formatYearRange(updatedDto.joiningDate, updatedDto.endingDate),
+              year: formatDateRange(updatedDto.joiningDate, updatedDto.endingDate),
               grade: updatedDto.cgpa ? `${updatedDto.cgpa} CGPA` : '',
               cgpa: updatedDto.cgpa,
               joiningDate: updatedDto.joiningDate,
@@ -513,7 +598,9 @@ export function PortfolioProvider({ children }) {
     try {
       const id = await ensureAdminExists(profile);
       const parts = (exp.period || '').split(/[–-]/).map((s) => s.trim());
-      const stillWorking = /present/i.test(parts[1] || '');
+      const stillWorking = typeof exp.stillWorking === 'boolean'
+        ? exp.stillWorking
+        : /present|current/i.test(parts[1] || '');
       const list = await portfolioApi.addExperience(id, {
         companyName: exp.company,
         role: exp.role,
@@ -527,8 +614,12 @@ export function PortfolioProvider({ children }) {
         expId: x.expId,
         role: x.role,
         company: x.companyName,
-        period: formatYearRange(x.joiningDate, x.endingDate, x.stillWorking),
+        period: formatDateRange(x.joiningDate, x.endingDate, x.stillWorking),
+        duration: formatDurationDiff(x.joiningDate, x.endingDate, x.stillWorking),
         description: x.workDescription,
+        joiningDate: x.joiningDate,
+        endingDate: x.endingDate,
+        stillWorking: !!x.stillWorking,
       }));
       setExperience(mapped);
     } catch (err) {
@@ -551,7 +642,9 @@ export function PortfolioProvider({ children }) {
     try {
       const id = await ensureAdminExists(profile);
       const parts = (exp.period || '').split(/[–-]/).map((s) => s.trim());
-      const stillWorking = /present/i.test(parts[1] || '');
+      const stillWorking = typeof exp.stillWorking === 'boolean'
+        ? exp.stillWorking
+        : /present|current/i.test(parts[1] || '');
       const updatedDto = await portfolioApi.updateExperience(id, expId, {
         companyName: exp.company,
         role: exp.role,
@@ -568,7 +661,8 @@ export function PortfolioProvider({ children }) {
               expId: updatedDto.expId,
               role: updatedDto.role,
               company: updatedDto.companyName,
-              period: formatYearRange(updatedDto.joiningDate, updatedDto.endingDate, updatedDto.stillWorking),
+              period: formatDateRange(updatedDto.joiningDate, updatedDto.endingDate, updatedDto.stillWorking),
+              duration: formatDurationDiff(updatedDto.joiningDate, updatedDto.endingDate, updatedDto.stillWorking),
               description: updatedDto.workDescription,
               joiningDate: updatedDto.joiningDate,
               endingDate: updatedDto.endingDate,
@@ -673,7 +767,7 @@ export function PortfolioProvider({ children }) {
         projectId: p.projectId,
         title: p.title,
         role: p.role,
-        duration: formatYearRange(p.startingDate, p.endingDate),
+        duration: formatDateRange(p.startingDate, p.endingDate),
         description: p.description,
         color: project.color || PROJECT_COLORS[idx % PROJECT_COLORS.length],
         metrics: (p.technologies || []).slice(0, 3),

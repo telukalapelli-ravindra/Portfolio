@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { usePortfolio } from '../../context/PortfolioContext';
 import AdminLogin from './AdminLogin';
+import BulletText from '../../components/BulletText';
 import styles from './Admin.module.css';
 
 export default function AdminProfile() {
@@ -108,7 +109,7 @@ export default function AdminProfile() {
   };
 
   // ── Experience ──
-  const [expForm, setExpForm] = useState({ role:'', company:'', period:'', description:'' });
+  const [expForm, setExpForm] = useState({ role:'', company:'', joiningDate:'', endingDate:'', stillWorking:false, description:'' });
   const [editingExpId, setEditingExpId] = useState(null);
   const saveExp = async () => {
     if (!expForm.role || !expForm.company) return;
@@ -120,7 +121,7 @@ export default function AdminProfile() {
       } else {
         await addExperienceItem(expForm);
       }
-      setExpForm({ role:'', company:'', period:'', description:'' });
+      setExpForm({ role:'', company:'', joiningDate:'', endingDate:'', stillWorking:false, description:'' });
     } catch (err) {
       setApiError(err?.message || 'Failed to save experience');
     }
@@ -130,15 +131,15 @@ export default function AdminProfile() {
     setExpForm({
       role: e.role || '',
       company: e.company || '',
-      period: e.period || '',
+      joiningDate: (e.joiningDate || '').slice(0, 10),
+      endingDate: (e.endingDate || '').slice(0, 10),
+      stillWorking: !!e.stillWorking,
       description: e.description || '',
-      joiningDate: e.joiningDate || '',
-      endingDate: e.endingDate || '',
     });
   };
   const cancelEditExp = () => {
     setEditingExpId(null);
-    setExpForm({ role:'', company:'', period:'', description:'' });
+    setExpForm({ role:'', company:'', joiningDate:'', endingDate:'', stillWorking:false, description:'' });
   };
   const removeExp = async (id) => {
     setApiError('');
@@ -391,9 +392,10 @@ export default function AdminProfile() {
             <div key={e.expId ?? e.id} className={styles.timelineCard}>
               <div>
                 <strong>{e.role}</strong> at <strong>{e.company}</strong>
-                <span className={styles.chip}>{e.period}</span>
+                {e.period && <span className={styles.chip}>{e.period}</span>}
+                {e.duration && <span className={styles.chip}>{e.duration}</span>}
               </div>
-              <p>{e.description}</p>
+              <BulletText text={e.description} className={styles.timelineDesc} />
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button className={styles.btnEdit} onClick={() => startEditExp(e)}>Edit</button>
                 <button className={styles.removeBtn} onClick={() => removeExp(e.id)}>Remove</button>
@@ -410,8 +412,26 @@ export default function AdminProfile() {
               <input className={styles.input} value={expForm.company} onChange={e => setExpForm(f=>({...f,company:e.target.value}))} placeholder="TechCorp Solutions" />
             </div>
             <div className={styles.field}>
-              <label>Period</label>
-              <input className={styles.input} value={expForm.period} onChange={e => setExpForm(f=>({...f,period:e.target.value}))} placeholder="2024 – Present" />
+              <label>Joining Date</label>
+              <input className={styles.input} type="date" value={expForm.joiningDate} onChange={e => setExpForm(f=>({...f,joiningDate:e.target.value}))} />
+            </div>
+            <div className={styles.field}>
+              <label>Ending Date</label>
+              <input className={styles.input} type="date" value={expForm.stillWorking ? '' : expForm.endingDate} disabled={expForm.stillWorking} onChange={e => setExpForm(f=>({...f,endingDate:e.target.value}))} />
+            </div>
+            <div className={`${styles.field} ${styles.fieldFull}`}>
+              <label className={styles.checkboxLabel}>
+                <input
+                  type="checkbox"
+                  checked={expForm.stillWorking}
+                  onChange={e => setExpForm(f => ({
+                    ...f,
+                    stillWorking: e.target.checked,
+                    endingDate: e.target.checked ? '' : f.endingDate,
+                  }))}
+                />
+                Currently working here (Present)
+              </label>
             </div>
             <div className={`${styles.field} ${styles.fieldFull}`}>
               <label>Description</label>

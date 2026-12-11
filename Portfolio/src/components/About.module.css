@@ -184,6 +184,15 @@
   border-radius: var(--rounded-sm);
 }
 
+.timelineDuration {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: rgba(124, 58, 237, 0.1);
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--rounded-sm);
+}
+
 .timelineCompany {
   font-size: 0.8125rem;
   font-weight: 600;

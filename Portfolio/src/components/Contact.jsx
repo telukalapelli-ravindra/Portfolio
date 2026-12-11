@@ -59,6 +59,17 @@ function resolveRecipientEmail(rawEmail) {
   return FALLBACK_RECIPIENT_EMAIL;
 }
 
+function getDevicePlatform() {
+  if (typeof navigator === 'undefined') {
+    return { isMobile: false, isAndroid: false, isIOS: false };
+  }
+  const ua = navigator.userAgent || '';
+  const isAndroid = /Android/i.test(ua);
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isMobile = isAndroid || isIOS || /webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  return { isMobile, isAndroid, isIOS };
+}
+
 function ContactScene() {
   return (
     <>
@@ -108,7 +119,7 @@ export default function Contact() {
     return { name, email, message, subject, body };
   };
 
-  const buildProviderUrl = (providerId, subject, body, senderEmail) => {
+  const buildProviderUrls = (providerId, subject, body, senderEmail) => {
     const to = encodeURIComponent(recipientEmail);
     const su = encodeURIComponent(subject);
     const bd = encodeURIComponent(body);
@@ -116,21 +127,35 @@ export default function Contact() {
 
     switch (providerId) {
       case 'gmail': {
-        const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&authuser=${sender}&to=${to}&su=${su}&body=${bd}`;
-        return `https://accounts.google.com/AccountChooser?Email=${sender}&continue=${encodeURIComponent(gmailComposeUrl)}`;
+        const gmailWebComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&authuser=${sender}&to=${to}&su=${su}&body=${bd}`;
+        const verifyLoginUrl = `https://accounts.google.com/AccountChooser?Email=${sender}&continue=${encodeURIComponent(gmailWebComposeUrl)}`;
+        const androidAppUrl = `intent:${recipientEmail}?subject=${su}&body=${bd}#Intent;scheme=mailto;action=android.intent.action.SENDTO;package=com.google.android.gm;S.browser_fallback_url=${encodeURIComponent(verifyLoginUrl)};end`;
+        const iosAppUrl = `googlegmail:///co?to=${to}&subject=${su}&body=${bd}`;
+        return {
+          webUrl: verifyLoginUrl,
+          verifyLoginUrl,
+          androidAppUrl,
+          iosAppUrl,
+        };
       }
       case 'outlook':
-        return `https://outlook.office.com/mail/deeplink/compose?to=${to}&subject=${su}&body=${bd}&login_hint=${sender}`;
+        return {
+          webUrl: `https://outlook.office.com/mail/deeplink/compose?to=${to}&subject=${su}&body=${bd}&login_hint=${sender}`,
+        };
       case 'yahoo':
-        return `https://compose.mail.yahoo.com/?to=${to}&subject=${su}&body=${bd}`;
+        return {
+          webUrl: `https://compose.mail.yahoo.com/?to=${to}&subject=${su}&body=${bd}`,
+        };
       case 'default':
-        return `mailto:${to}?subject=${su}&body=${bd}`;
+        return {
+          webUrl: `mailto:${to}?subject=${su}&body=${bd}`,
+        };
       default:
         return null;
     }
   };
 
-  const validateFields = ({ requireProvider = true } = {}) => {
+  const getValidationErrors = ({ requireProvider = true } = {}) => {
     const errors = {};
     const name = form.name.trim();
     const email = form.email.trim();
@@ -150,7 +175,11 @@ export default function Contact() {
     if (requireProvider && !form.provider) {
       errors.provider = 'Please select your preferred email provider.';
     }
+    return errors;
+  };
 
+  const validateFields = ({ requireProvider = true } = {}) => {
+    const errors = getValidationErrors({ requireProvider });
     setFieldErrors(errors);
     return { valid: Object.keys(errors).length === 0, errors };
   };
@@ -199,17 +228,17 @@ export default function Contact() {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (isSubmitting) return;
-    setFeedback(null);
 
-    const { valid } = validateFields({ requireProvider: true });
-    if (!valid) {
+    const errors = getValidationErrors({ requireProvider: true });
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       setFeedback({ type: 'error', text: 'Please fix the highlighted fields before sending.' });
       return;
     }
 
     const { email, subject, body } = buildEmailContent();
-    const composeUrl = buildProviderUrl(form.provider, subject, body, email);
-    if (!composeUrl) {
+    const urls = buildProviderUrls(form.provider, subject, body, email);
+    if (!urls?.webUrl) {
       setSendStatus({
         status: 'error',
         title: 'Failed to send',
@@ -218,32 +247,100 @@ export default function Contact() {
       return;
     }
 
+    const platform = getDevicePlatform();
+
+    if (form.provider === 'default') {
+      setFieldErrors({});
+      setFeedback(null);
+      setIsSubmitting(true);
+      try {
+        window.location.href = urls.webUrl;
+        setSendStatus({
+          status: 'success',
+          title: 'Email draft opened!',
+          message: 'Your default email application has been opened. Please review and click Send in your email application.',
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    if (platform.isMobile && form.provider === 'gmail') {
+      setFieldErrors({});
+      setFeedback(null);
+      setIsSubmitting(true);
+      try {
+        const appUrl = platform.isAndroid ? urls.androidAppUrl : urls.iosAppUrl;
+        window.location.href = appUrl;
+
+        // If iOS Gmail app isn't installed or didn't take focus, fall back to Google AccountChooser login/verify
+        if (platform.isIOS) {
+          setTimeout(() => {
+            if (!document.hidden) {
+              window.location.href = urls.verifyLoginUrl;
+            }
+          }, 1400);
+        }
+
+        setSendStatus({
+          status: 'success',
+          title: 'Redirected to Gmail App',
+          message: `Opened Gmail to send your message. If "${email}" is not logged into your Gmail app, verify and sign in with Google below before sending.`,
+          verifyLoginUrl: urls.verifyLoginUrl,
+          appFallbackUrl: appUrl,
+          enteredEmail: email,
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    if (platform.isMobile) {
+      setFieldErrors({});
+      setFeedback(null);
+      setIsSubmitting(true);
+      try {
+        window.location.href = urls.webUrl;
+        setSendStatus({
+          status: 'success',
+          title: 'Email draft opened!',
+          message: 'Your email provider has been opened. Please review and click Send in your email application.',
+          fallbackUrl: urls.webUrl,
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    // Desktop: open synchronously before any React state mutations to preserve user gesture
+    const popup = window.open(urls.webUrl, '_blank');
+    setFieldErrors({});
+    setFeedback(null);
     setIsSubmitting(true);
     try {
-      if (form.provider === 'default') {
-        window.location.href = composeUrl;
+      if (popup) {
+        try {
+          popup.opener = null;
+        } catch {
+          // Ignore cross-origin opener restriction
+        }
         setSendStatus({
           status: 'success',
           title: 'Email draft opened!',
           message: 'Your email draft has been opened successfully. Please review and click Send in your email application.',
         });
       } else {
-        const popup = window.open(composeUrl, '_blank');
-        if (!popup || popup.closed || typeof popup.closed === 'undefined') {
-          setSendStatus({
-            status: 'error',
-            title: 'Failed to send',
-            message: 'Unable to open your email application. Please allow popups or use Copy Message.',
-            fallbackUrl: composeUrl,
-          });
-        } else {
-          popup.opener = null;
-          setSendStatus({
-            status: 'success',
-            title: 'Email draft opened!',
-            message: 'Your email draft has been opened successfully. Please review and click Send in your email application.',
-          });
-        }
+        // Fallback when browser popup settings block _blank tabs on deployed origin
+        window.location.assign(urls.webUrl);
+        setSendStatus({
+          status: 'success',
+          title: 'Email draft opened!',
+          message: 'Redirecting you to your email provider. Please review and click Send.',
+          fallbackUrl: urls.webUrl,
+        });
       }
     } finally {
       setIsSubmitting(false);
@@ -309,6 +406,25 @@ export default function Contact() {
               </div>
               <h3>{sendStatus.title}</h3>
               <p>{sendStatus.message}</p>
+              {sendStatus.verifyLoginUrl && (
+                <a
+                  href={sendStatus.verifyLoginUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.submitBtn}
+                  style={{ textDecoration: 'none' }}
+                >
+                  Verify / Sign in as {sendStatus.enteredEmail} →
+                </a>
+              )}
+              {sendStatus.appFallbackUrl && (
+                <a
+                  href={sendStatus.appFallbackUrl}
+                  style={{ fontWeight: 600, color: 'var(--primary)' }}
+                >
+                  Open Gmail App Again →
+                </a>
+              )}
               {sendStatus.fallbackUrl && (
                 <a
                   href={sendStatus.fallbackUrl}

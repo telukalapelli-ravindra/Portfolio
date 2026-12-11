@@ -1,24 +1,56 @@
 import { Suspense, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { motion, AnimatePresence } from 'framer-motion';
 import { usePortfolio } from '../context/PortfolioContext';
 import styles from './Projects.module.css';
 import ProjectCard3D from './3d/ProjectCard3D';
+import BulletText, { parseBulletLines } from './BulletText';
+
+function getCardPositions(count) {
+  if (count <= 1) return [[0, 0, 0]];
+  if (count === 2) return [[-1.45, 0, 0], [1.45, 0, 0]];
+  const rows = Math.ceil(count / 2);
+  return Array.from({ length: count }, (_, i) => {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const isLastOdd = count % 2 === 1 && i === count - 1;
+    const x = isLastOdd ? 0 : col === 0 ? -1.45 : 1.45;
+    const y = ((rows - 1) / 2 - row) * 1.7;
+    return [x, y, 0];
+  });
+}
 
 function ProjectsScene({ selectedId, onSelect, projects }) {
-  const positions = [[-2.8,0.6,0],[0,0.6,0],[-2.8,-1.0,0],[0,-1.0,0]];
+  const { viewport } = useThree();
+  const positions = getCardPositions(projects.length);
+  const clusterWidth = projects.length <= 1 ? 2.8 : 5.6;
+  const rows = Math.max(1, Math.ceil(projects.length / 2));
+  const clusterHeight = rows === 1 ? 2.0 : rows * 1.85;
+  const responsiveScale = Math.min(
+    1,
+    (viewport.width * 0.88) / clusterWidth,
+    (viewport.height * 0.86) / clusterHeight
+  );
+
   return (
     <>
       <ambientLight intensity={0.6} />
-      <directionalLight position={[5,5,5]} intensity={1} />
-      <pointLight position={[-5,5,0]} intensity={0.8} color="#7c3aed" />
-      <pointLight position={[5,-5,0]} intensity={0.5} color="#f43f5e" />
+      <directionalLight position={[5, 5, 5]} intensity={1} />
+      <pointLight position={[-5, 5, 0]} intensity={0.8} color="#7c3aed" />
+      <pointLight position={[5, -5, 0]} intensity={0.5} color="#f43f5e" />
       <hemisphereLight args={['#ffffff', '#222233', 0.8]} />
-      {projects.map((project, i) => (
-        <ProjectCard3D key={project.id} project={project} position={positions[i] || [i*3,0,0]} onClick={() => onSelect(selectedId === project.id ? null : project.id)} />
-      ))}
-      <OrbitControls enableZoom={false} enablePan={false} autoRotate={!selectedId} autoRotateSpeed={0.3} maxPolarAngle={Math.PI/2.2} minPolarAngle={Math.PI/3} />
+      <group scale={responsiveScale}>
+        {projects.map((project, i) => (
+          <ProjectCard3D
+            key={project.id}
+            project={project}
+            position={positions[i] || [0, 0, 0]}
+            onClick={() => onSelect(selectedId === project.id ? null : project.id)}
+          />
+        ))}
+      </group>
+      <OrbitControls enableZoom={false} enablePan={false} enableDamping dampingFactor={0.08} autoRotate={!selectedId} autoRotateSpeed={0.3} maxPolarAngle={Math.PI/2.2} minPolarAngle={Math.PI/3} />
     </>
   );
 }
@@ -40,7 +72,7 @@ function ProjectDetailModal({ project, onClose }) {
           </button>
         </div>
         {project.imageUrl && <img src={project.imageUrl} alt={project.title} className={styles.modalImage} />}
-        <p className={styles.modalDesc}>{project.description}</p>
+        <BulletText text={project.description} className={styles.modalDesc} />
         <div className={styles.metricsRow}>
           {(project.metrics || []).map((m) => (
             <div key={m} className={styles.metricChip} style={{ borderColor: `${project.color}40` }}><span style={{ color: project.color }}>{m}</span></div>
@@ -102,7 +134,9 @@ export default function Projects() {
               </div>
               {p.imageUrl && <img src={p.imageUrl} alt={p.title} className={styles.cardImage} />}
               <h3 className={styles.cardTitle}>{p.title}</h3>
-              <p className={styles.cardDesc}>{p.description}</p>
+              <p className={styles.cardDesc}>
+                {parseBulletLines(p.description)[0] || p.description}
+              </p>
               <div className={styles.cardMetrics}>
                 {(p.metrics||[]).map((m) => <span key={m} className={styles.metric} style={{ color: p.color }}>{m}</span>)}
               </div>

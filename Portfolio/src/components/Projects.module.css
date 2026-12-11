@@ -125,6 +125,13 @@
   overflow: hidden;
 }
 
+.cardDescText {
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  color: var(--on-surface-variant);
+  line-height: 1.55;
+}
+
 .cardMetrics {
   display: flex;
   gap: 0.5rem;
@@ -188,6 +195,8 @@
   border-bottom: none;
   padding: 1.25rem 1.5rem 2rem;
   box-shadow: var(--shadow-glass);
+  max-height: 85dvh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 1rem;

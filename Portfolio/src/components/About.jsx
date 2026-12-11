@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import { Float, Torus, MeshDistortMaterial, OrbitControls, Sphere } from '@react-three/drei';
 import { motion } from 'framer-motion';
 import { usePortfolio } from '../context/PortfolioContext';
+import BulletText from './BulletText';
 import styles from './About.module.css';
 
 function AboutScene() {
@@ -56,8 +57,8 @@ export default function About() {
         <motion.div className={styles.content} initial={{ opacity:0, x:40 }} whileInView={{ opacity:1, x:0 }} viewport={{ once:true }} transition={{ duration:0.7, delay:0.1 }}>
           <span className="section-label">About Me</span>
           <h2 className={styles.title}>Crafting digital <span className="gradient-text">experiences</span> that inspire</h2>
-          <p className={styles.bio}>{profile.bio}</p>
-          {profile.bio2 && <p className={styles.bio}>{profile.bio2}</p>}
+          <BulletText text={profile.bio} className={styles.bio} />
+          {profile.bio2 && <BulletText text={profile.bio2} className={styles.bio} />}
 
           {/* Education */}
           {education.length > 0 && (
@@ -89,10 +90,11 @@ export default function About() {
                   <div className={styles.timelineContent}>
                     <div className={styles.timelineTop}>
                       <strong className={styles.timelineRole}>{exp.role}</strong>
-                      <span className={styles.timelinePeriod}>{exp.period}</span>
+                      {exp.period && <span className={styles.timelinePeriod}>{exp.period}</span>}
+                      {exp.duration && <span className={styles.timelineDuration}>{exp.duration}</span>}
                     </div>
                     <p className={styles.timelineCompany}>{exp.company}</p>
-                    <p className={styles.timelineDesc}>{exp.description}</p>
+                    <BulletText text={exp.description} className={styles.timelineDesc} />
                   </div>
                 </motion.div>
               ))}

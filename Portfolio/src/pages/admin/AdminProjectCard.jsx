@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { parseBulletLines } from '../../components/BulletText';
 import styles from './Admin.module.css';
 
 export default function AdminProjectCard({ project, onEdit, onDelete }) {
@@ -14,7 +15,9 @@ export default function AdminProjectCard({ project, onEdit, onDelete }) {
           {project.featured && <span className={styles.featuredBadge}>Featured</span>}
         </div>
         <h3 className={styles.projectTitle}>{project.title}</h3>
-        <p className={styles.projectDesc}>{project.description}</p>
+        <p className={styles.projectDesc}>
+          {parseBulletLines(project.description)[0] || project.description}
+        </p>
         <div className={styles.projectTech}>
           {(project.tech || []).slice(0, 4).map((t) => (
             <span key={t} className={styles.techBadge}>{t}</span>
